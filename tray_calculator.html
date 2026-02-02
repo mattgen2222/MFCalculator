@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Genera Tray Weight Estimator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 1200px;
+            width: 100%;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            padding: 40px;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+                padding: 20px;
+            }
+        }
+        
+        h1 {
+            grid-column: 1 / -1;
+            color: #333;
+            font-size: 28px;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        
+        .input-section {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        label {
+            font-weight: 600;
+            color: #555;
+            font-size: 14px;
+        }
+        
+        .shape-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        
+        .shape-option {
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.3s;
+            background: white;
+            font-weight: 600;
+            color: #666;
+        }
+        
+        .shape-option:hover {
+            border-color: #667eea;
+            background: #f8f9ff;
+        }
+        
+        .shape-option.active {
+            border-color: #667eea;
+            background: #667eea;
+            color: white;
+        }
+        
+        input[type="number"] {
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        
+        input[type="number"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .results {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 15px;
+            padding: 25px;
+            color: white;
+        }
+        
+        .results h2 {
+            font-size: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .result-item {
+            background: rgba(255,255,255,0.2);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .result-label {
+            font-size: 12px;
+            opacity: 0.9;
+            margin-bottom: 5px;
+        }
+        
+        .result-value {
+            font-size: 24px;
+            font-weight: 700;
+        }
+        
+        .visualization {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 400px;
+            background: #f5f5f5;
+            border-radius: 15px;
+            padding: 20px;
+        }
+        
+        canvas {
+            max-width: 100%;
+            height: auto;
+        }
+        
+        .assumptions {
+            grid-column: 1 / -1;
+            background: #f8f9ff;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 13px;
+            color: #666;
+            text-align: center;
+        }
+        
+        .assumptions strong {
+            color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📦 Genera Tray Weight Estimator</h1>
+        
+        <div class="input-section">
+            <div class="form-group">
+                <label>Tray Shape</label>
+                <div class="shape-selector">
+                    <div class="shape-option active" data-shape="round">⭕ Round</div>
+                    <div class="shape-option" data-shape="rectangle">⬜ Rectangle</div>
+                </div>
+            </div>
+            
+            <div id="round-inputs">
+                <div class="form-group">
+                    <label>Diameter (inches)</label>
+                    <input type="number" id="diameter" step="0.1" min="0" placeholder="Enter diameter">
+                </div>
+            </div>
+            
+            <div id="rectangle-inputs" style="display: none;">
+                <div class="form-group">
+                    <label>Length (inches)</label>
+                    <input type="number" id="length" step="0.1" min="0" placeholder="Enter length">
+                </div>
+                <div class="form-group">
+                    <label>Width (inches)</label>
+                    <input type="number" id="width" step="0.1" min="0" placeholder="Enter width">
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label>Depth (inches)</label>
+                <input type="number" id="depth" step="0.1" min="0" placeholder="Enter depth">
+            </div>
+            
+            <div class="form-group">
+                <label>Sidewall Angle (degrees)</label>
+                <input type="number" id="angle" step="1" min="0" max="90" placeholder="Enter angle">
+            </div>
+            
+            <div class="form-group">
+                <label>Selling Price ($/lb)</label>
+                <input type="number" id="price" step="0.01" min="0" value="2.00">
+            </div>
+            
+            <div class="results">
+                <h2>Results</h2>
+                <div class="result-item">
+                    <div class="result-label">Weight (grams)</div>
+                    <div class="result-value" id="weight-grams">0.00 g</div>
+                </div>
+                <div class="result-item">
+                    <div class="result-label">Weight (pounds)</div>
+                    <div class="result-value" id="weight-lbs">0.00 lbs</div>
+                </div>
+                <div class="result-item">
+                    <div class="result-label">Cost Per Tray</div>
+                    <div class="result-value" id="cost">$0.00</div>
+                </div>
+                <div class="result-item">
+                    <div class="result-label">Trays Per Platen</div>
+                    <div class="result-value" id="trays-per-platen">0</div>
+                </div>
+                <div class="result-item">
+                    <div class="result-label">Est Annual Production</div>
+                    <div class="result-value" id="annual-production">0</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="visualization">
+            <canvas id="trayCanvas" width="2000" height="2000"></canvas>
+        </div>
+        
+        <div class="visualization" style="grid-column: 1 / -1;">
+            <canvas id="platenCanvas" width="2000" height="1600"></canvas>
+        </div>
+        
+        <div class="assumptions" id="assumptions">
+            <strong>Assumptions:</strong> Thickness = 0.75mm | <span id="shape-assumptions"></span>
+        </div>
+    </div>
+    
+    <script>
+        // Global error handler to catch and display errors with line numbers
+        window.onerror = function(message, source, lineno, colno, error) {
+            const errorDiv = document.createElement('div');
+            errorDiv.style.cssText = 'position: fixed; top: 10px; left: 10px; right: 10px; background: #ff4444; color: white; padding: 20px; border-radius: 10px; z-index: 10000; font-family: monospace;';
+            errorDiv.innerHTML = `
+                <h3>JavaScript Error:</h3>
+                <p><strong>Message:</strong> ${message}</p>
+                <p><strong>Line:</strong> ${lineno}</p>
+                <p><strong>Column:</strong> ${colno}</p>
+                <p><strong>Error:</strong> ${error ? error.stack : 'No stack trace'}</p>
+            `;
+            document.body.appendChild(errorDiv);
+            return false;
+        };
+        
+        const THICKNESS_MM = 0.75;
+        const DENSITY_ROUND_G_CM3 = 0.7;
+        const DENSITY_RECTANGLE_G_CM3 = 0.65;
+        const STRUCTURE_MULTIPLIER_ROUND = 1.10; // 10% increase for round trays only
+        const MM_TO_INCHES = 0.0393701;
+        const INCHES_TO_CM = 2.54;
+        const G_TO_LBS = 0.00220462;
+        
+        // Platen constants
+        const PLATEN_WIDTH = 48; // inches
+        const PLATEN_LENGTH = 40; // inches
+        const TRAY_SPACING = 0.33; // inches
+        const PLATEN_BORDER_MARGIN = 0.50; // inches - required space around border
+        const ANNUAL_MULTIPLIER = 2.2 * 60 * 24 * 365 * 0.95 * 0.80;
+        
+        let currentShape = 'round';
+        const canvas = document.getElementById('trayCanvas');
+        const ctx = canvas.getContext('2d');
+        const platenCanvas = document.getElementById('platenCanvas');
+        const platenCtx = platenCanvas.getContext('2d');
+        
+        // Shape selection
+        document.querySelectorAll('.shape-option').forEach(option => {
+            option.addEventListener('click', function() {
+                document.querySelectorAll('.shape-option').forEach(o => o.classList.remove('active'));
+                this.classList.add('active');
+                currentShape = this.dataset.shape;
+                
+                if (currentShape === 'round') {
+                    document.getElementById('round-inputs').style.display = 'block';
+                    document.getElementById('rectangle-inputs').style.display = 'none';
+                } else {
+                    document.getElementById('round-inputs').style.display = 'none';
+                    document.getElementById('rectangle-inputs').style.display = 'block';
+                }
+                
+                calculate();
+            });
+        });
+        
+        // Input listeners
+        ['diameter', 'length', 'width', 'depth', 'angle', 'price'].forEach(id => {
+            const element = document.getElementById(id);
+            if (element) {
+                element.addEventListener('input', calculate);
+            }
+        });
+        
+        function calculate() {
+            const depth = parseFloat(document.getElementById('depth').value) || 0;
+            const angle = parseFloat(document.getElementById('angle').value) || 0;
+            const pricePerLb = parseFloat(document.getElementById('price').value) || 0;
+            
+            // Update assumptions display based on shape
+            const assumptionsSpan = document.getElementById('shape-assumptions');
+            if (currentShape === 'round') {
+                assumptionsSpan.textContent = 'Density = 0.7 g/cm³ | +10% weight adjustment';
+            } else {
+                assumptionsSpan.textContent = 'Density = 0.65 g/cm³';
+            }
+            
+            let surfaceArea = 0; // in square inches
+            
+            if (currentShape === 'round') {
+                const diameter = parseFloat(document.getElementById('diameter').value) || 0;
+                surfaceArea = calculateRoundTrayArea(diameter, depth, angle);
+            } else {
+                const length = parseFloat(document.getElementById('length').value) || 0;
+                const width = parseFloat(document.getElementById('width').value) || 0;
+                surfaceArea = calculateRectangleTrayArea(length, width, depth, angle);
+            }
+            
+            // Convert surface area to cm²
+            const surfaceAreaCm2 = surfaceArea * (INCHES_TO_CM * INCHES_TO_CM);
+            
+            // Calculate volume in cm³
+            const thicknessCm = THICKNESS_MM / 10;
+            const volumeCm3 = surfaceAreaCm2 * thicknessCm;
+            
+            // Calculate weight based on shape
+            let weightGrams;
+            if (currentShape === 'round') {
+                weightGrams = volumeCm3 * DENSITY_ROUND_G_CM3 * STRUCTURE_MULTIPLIER_ROUND;
+            } else {
+                weightGrams = volumeCm3 * DENSITY_RECTANGLE_G_CM3;
+            }
+            const weightLbs = weightGrams * G_TO_LBS;
+            
+            // Calculate cost
+            const cost = weightLbs * pricePerLb;
+            
+            // Calculate trays per platen
+            let traysPerPlaten = 0;
+            
+            // Usable platen area after accounting for border margins
+            const usableWidth = PLATEN_WIDTH - (2 * PLATEN_BORDER_MARGIN);
+            const usableLength = PLATEN_LENGTH - (2 * PLATEN_BORDER_MARGIN);
+            
+            if (currentShape === 'round') {
+                const diameter = parseFloat(document.getElementById('diameter').value) || 0;
+                const trayDiameterWithSpacing = diameter + TRAY_SPACING;
+                
+                // Calculate how many trays fit in each dimension
+                const traysAlongWidth = Math.floor(usableWidth / trayDiameterWithSpacing);
+                const traysAlongLength = Math.floor(usableLength / trayDiameterWithSpacing);
+                traysPerPlaten = traysAlongWidth * traysAlongLength;
+            } else {
+                const length = parseFloat(document.getElementById('length').value) || 0;
+                const width = parseFloat(document.getElementById('width').value) || 0;
+                const trayLengthWithSpacing = length + TRAY_SPACING;
+                const trayWidthWithSpacing = width + TRAY_SPACING;
+                
+                // Calculate how many trays fit in each dimension (same orientation)
+                const traysAlongWidth = Math.floor(usableWidth / trayLengthWithSpacing);
+                const traysAlongLength = Math.floor(usableLength / trayWidthWithSpacing);
+                traysPerPlaten = traysAlongWidth * traysAlongLength;
+            }
+            
+            // Calculate annual production
+            const annualProduction = Math.round(traysPerPlaten * ANNUAL_MULTIPLIER);
+            
+            // Update display
+            document.getElementById('weight-grams').textContent = weightGrams.toFixed(2) + ' g';
+            document.getElementById('weight-lbs').textContent = weightLbs.toFixed(4) + ' lbs';
+            document.getElementById('cost').textContent = '$' + cost.toFixed(2);
+            document.getElementById('trays-per-platen').textContent = traysPerPlaten.toLocaleString();
+            document.getElementById('annual-production').textContent = annualProduction.toLocaleString();
+            
+            // Draw visualization
+            drawTray();
+            drawPlatenView();
+        }
+        
+        function calculateRoundTrayArea(diameter, depth, angle) {
+            const radiusTop = diameter / 2;
+            const radiusBottom = radiusTop - depth * Math.tan(angle * Math.PI / 180);
+            
+            // Bottom circle
+            const bottomArea = Math.PI * radiusBottom * radiusBottom;
+            
+            // Side wall (frustum)
+            const slantHeight = depth / Math.cos(angle * Math.PI / 180);
+            const sideArea = Math.PI * (radiusTop + radiusBottom) * slantHeight;
+            
+            return bottomArea + sideArea;
+        }
+        
+        function calculateRectangleTrayArea(length, width, depth, angle) {
+            const angleRad = angle * Math.PI / 180;
+            const offset = depth * Math.tan(angleRad);
+            
+            const lengthBottom = length - 2 * offset;
+            const widthBottom = width - 2 * offset;
+            
+            // Bottom rectangle
+            const bottomArea = lengthBottom * widthBottom;
+            
+            // Four side walls (trapezoids)
+            const slantHeight = depth / Math.cos(angleRad);
+            const sideArea1 = 2 * ((length + lengthBottom) / 2) * slantHeight;
+            const sideArea2 = 2 * ((width + widthBottom) / 2) * slantHeight;
+            
+            return bottomArea + sideArea1 + sideArea2;
+        }
+        
+        function drawPlatenView() {
+            platenCtx.clearRect(0, 0, platenCanvas.width, platenCanvas.height);
+            
+            // Scale factor to fit platen on canvas with margins
+            const margin = 100;
+            const scaleX = (platenCanvas.width - 2 * margin) / PLATEN_WIDTH;
+            const scaleY = (platenCanvas.height - 2 * margin) / PLATEN_LENGTH;
+            const scale = Math.min(scaleX, scaleY);
+            
+            const platenWidthScaled = PLATEN_WIDTH * scale;
+            const platenLengthScaled = PLATEN_LENGTH * scale;
+            
+            // Center the platen
+            const offsetX = (platenCanvas.width - platenWidthScaled) / 2;
+            const offsetY = (platenCanvas.height - platenLengthScaled) / 2;
+            
+            // Draw platen background
+            platenCtx.fillStyle = '#e0e0e0';
+            platenCtx.fillRect(offsetX, offsetY, platenWidthScaled, platenLengthScaled);
+            platenCtx.strokeStyle = '#333';
+            platenCtx.lineWidth = 4;
+            platenCtx.strokeRect(offsetX, offsetY, platenWidthScaled, platenLengthScaled);
+            
+            // Draw border margin area (lighter color to show unusable space)
+            const borderMarginScaled = PLATEN_BORDER_MARGIN * scale;
+            platenCtx.fillStyle = 'rgba(255, 200, 200, 0.3)';
+            platenCtx.fillRect(offsetX, offsetY, platenWidthScaled, borderMarginScaled); // Top
+            platenCtx.fillRect(offsetX, offsetY + platenLengthScaled - borderMarginScaled, platenWidthScaled, borderMarginScaled); // Bottom
+            platenCtx.fillRect(offsetX, offsetY, borderMarginScaled, platenLengthScaled); // Left
+            platenCtx.fillRect(offsetX + platenWidthScaled - borderMarginScaled, offsetY, borderMarginScaled, platenLengthScaled); // Right
+            
+            // Draw usable area outline
+            const usableAreaX = offsetX + borderMarginScaled;
+            const usableAreaY = offsetY + borderMarginScaled;
+            const usableWidth = PLATEN_WIDTH - (2 * PLATEN_BORDER_MARGIN);
+            const usableLength = PLATEN_LENGTH - (2 * PLATEN_BORDER_MARGIN);
+            const usableWidthScaled = usableWidth * scale;
+            const usableLengthScaled = usableLength * scale;
+            
+            platenCtx.strokeStyle = '#999';
+            platenCtx.lineWidth = 2;
+            platenCtx.setLineDash([5, 5]);
+            platenCtx.strokeRect(usableAreaX, usableAreaY, usableWidthScaled, usableLengthScaled);
+            platenCtx.setLineDash([]);
+            
+            // Draw platen label
+            platenCtx.fillStyle = '#666';
+            platenCtx.font = 'bold 32px Arial';
+            platenCtx.textAlign = 'center';
+            platenCtx.fillText('Platen Top View (48" × 40") - 0.5" border margin', platenCanvas.width / 2, offsetY - 40);
+            
+            if (currentShape === 'round') {
+                const diameter = parseFloat(document.getElementById('diameter').value) || 0;
+                if (diameter === 0) return;
+                
+                const trayDiameterWithSpacing = diameter + TRAY_SPACING;
+                const radiusScaled = (diameter * scale) / 2;
+                const spacingScaled = TRAY_SPACING * scale;
+                
+                const traysAlongWidth = Math.floor(usableWidth / trayDiameterWithSpacing);
+                const traysAlongLength = Math.floor(usableLength / trayDiameterWithSpacing);
+                
+                // Draw each tray (starting from usable area)
+                for (let i = 0; i < traysAlongWidth; i++) {
+                    for (let j = 0; j < traysAlongLength; j++) {
+                        const centerX = usableAreaX + (i * trayDiameterWithSpacing * scale) + radiusScaled + (spacingScaled / 2);
+                        const centerY = usableAreaY + (j * trayDiameterWithSpacing * scale) + radiusScaled + (spacingScaled / 2);
+                        
+                        // Draw tray circle
+                        platenCtx.beginPath();
+                        platenCtx.arc(centerX, centerY, radiusScaled, 0, Math.PI * 2);
+                        platenCtx.fillStyle = '#667eea';
+                        platenCtx.fill();
+                        platenCtx.strokeStyle = '#5568d3';
+                        platenCtx.lineWidth = 3;
+                        platenCtx.stroke();
+                    }
+                }
+            } else {
+                const length = parseFloat(document.getElementById('length').value) || 0;
+                const width = parseFloat(document.getElementById('width').value) || 0;
+                if (length === 0 || width === 0) return;
+                
+                const trayLengthWithSpacing = length + TRAY_SPACING;
+                const trayWidthWithSpacing = width + TRAY_SPACING;
+                const trayLengthScaled = length * scale;
+                const trayWidthScaled = width * scale;
+                const spacingScaled = TRAY_SPACING * scale;
+                
+                const traysAlongWidth = Math.floor(usableWidth / trayLengthWithSpacing);
+                const traysAlongLength = Math.floor(usableLength / trayWidthWithSpacing);
+                
+                // Draw each tray (starting from usable area)
+                for (let i = 0; i < traysAlongWidth; i++) {
+                    for (let j = 0; j < traysAlongLength; j++) {
+                        const x = usableAreaX + (i * trayLengthWithSpacing * scale) + (spacingScaled / 2);
+                        const y = usableAreaY + (j * trayWidthWithSpacing * scale) + (spacingScaled / 2);
+                        
+                        // Draw tray rectangle
+                        platenCtx.fillStyle = '#667eea';
+                        platenCtx.fillRect(x, y, trayLengthScaled, trayWidthScaled);
+                        platenCtx.strokeStyle = '#5568d3';
+                        platenCtx.lineWidth = 3;
+                        platenCtx.strokeRect(x, y, trayLengthScaled, trayWidthScaled);
+                    }
+                }
+            }
+        }
+        
+        let animationFrame;
+        
+        function drawTray() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            
+            if (currentShape === 'round') {
+                const diameter = parseFloat(document.getElementById('diameter').value) || 0;
+                const depth = parseFloat(document.getElementById('depth').value) || 0;
+                const angle = parseFloat(document.getElementById('angle').value) || 0;
+                
+                drawRoundTray(diameter, depth, angle);
+            } else {
+                const length = parseFloat(document.getElementById('length').value) || 0;
+                const width = parseFloat(document.getElementById('width').value) || 0;
+                const depth = parseFloat(document.getElementById('depth').value) || 0;
+                const angle = parseFloat(document.getElementById('angle').value) || 0;
+                
+                drawRectangleTray(length, width, depth, angle);
+            }
+            
+            ctx.restore();
+        }
+        
+        function drawRoundTray(diameter, depth, angle) {
+            const scale = 160; // Doubled from 80 to make tray appear larger on canvas
+            const radiusTop = diameter * scale / 2; // Wide opening at top
+            const radiusBottom = radiusTop - depth * scale * Math.tan(angle * Math.PI / 180); // Narrow bottom
+            const depthScaled = depth * scale;
+            
+            // Fusion 360-style isometric view (tilted and off-center)
+            const isoTiltX = -0.3; // Tilt on X axis
+            const isoTiltY = 0.4;  // Tilt on Y axis
+            const offsetX = -30;   // Shift left
+            const offsetY = 20;    // Shift down
+            
+            ctx.translate(offsetX, offsetY);
+            ctx.rotate(isoTiltX * 0.2);
+            
+            // Bottom (narrowest, solid) - pointing DOWN
+            ctx.fillStyle = '#333';
+            ctx.beginPath();
+            ctx.ellipse(0, depthScaled/2, radiusBottom * Math.cos(isoTiltY), radiusBottom * 0.5, isoTiltX, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#222';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // Back side wall (from narrow bottom to wide top - back half)
+            ctx.fillStyle = '#6a4292';
+            ctx.beginPath();
+            ctx.ellipse(0, depthScaled/2, radiusBottom * Math.cos(isoTiltY), radiusBottom * 0.5, isoTiltX, Math.PI, 0);
+            ctx.lineTo(radiusTop * Math.cos(isoTiltY), -depthScaled/2);
+            ctx.ellipse(0, -depthScaled/2, radiusTop * Math.cos(isoTiltY), radiusTop * 0.5, isoTiltX, 0, Math.PI, true);
+            ctx.lineTo(-radiusBottom * Math.cos(isoTiltY), depthScaled/2);
+            ctx.fill();
+            ctx.strokeStyle = '#5a3282';
+            ctx.stroke();
+            
+            // Front side wall (from narrow bottom to wide top - front half)
+            ctx.fillStyle = '#8b7baa';
+            ctx.beginPath();
+            ctx.ellipse(0, depthScaled/2, radiusBottom * Math.cos(isoTiltY), radiusBottom * 0.5, isoTiltX, 0, Math.PI);
+            ctx.lineTo(-radiusTop * Math.cos(isoTiltY), -depthScaled/2);
+            ctx.ellipse(0, -depthScaled/2, radiusTop * Math.cos(isoTiltY), radiusTop * 0.5, isoTiltX, Math.PI, 0, true);
+            ctx.lineTo(radiusBottom * Math.cos(isoTiltY), depthScaled/2);
+            ctx.fill();
+            ctx.strokeStyle = '#7a6a99';
+            ctx.stroke();
+            
+            // Top opening (widest part, BLUE, facing UP)
+            ctx.fillStyle = '#667eea';
+            ctx.beginPath();
+            ctx.ellipse(0, -depthScaled/2, radiusTop * Math.cos(isoTiltY), radiusTop * 0.5, isoTiltX, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.strokeStyle = '#5568d3';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+        }
+        
+        function drawRectangleTray(length, width, depth, angle) {
+            const scale = 128; // Doubled from 64 to make tray appear larger on canvas
+            const offset = depth * scale * Math.tan(angle * Math.PI / 180);
+            
+            const l = length * scale;
+            const w = width * scale;
+            const d = depth * scale;
+            
+            // Fusion 360-style isometric angles
+            const isoAngle = Math.PI / 6; // 30 degrees
+            const verticalScale = 0.866; // cos(30°)
+            
+            const offsetX = -160; // Shift left for off-center view
+            const offsetY = 120;  // Shift down
+            
+            ctx.translate(offsetX, offsetY);
+            ctx.rotate(-0.1 + Math.PI); // Flipped 180 degrees by adding Math.PI
+            
+            // Helper function to convert to isometric coordinates
+            function iso(x, y, z) {
+                return {
+                    x: (x - y) * Math.cos(isoAngle),
+                    y: (x + y) * Math.sin(isoAngle) - z * verticalScale
+                };
+            }
+            
+            // Define corners of BOTTOM face (narrowest, solid, pointing DOWN at bottom)
+            // z=0 is at the bottom (down)
+            const botFL = iso(-l/2 + offset, w/2 - offset, 0);
+            const botFR = iso(l/2 - offset, w/2 - offset, 0);
+            const botBR = iso(l/2 - offset, -w/2 + offset, 0);
+            const botBL = iso(-l/2 + offset, -w/2 + offset, 0);
+            
+            // Define corners of TOP face (widest, BLUE opening facing UP at top)
+            // z=-d means higher up (negative z goes up)
+            const topFL = iso(-l/2, w/2, -d); // Front-left
+            const topFR = iso(l/2, w/2, -d);  // Front-right
+            const topBR = iso(l/2, -w/2, -d); // Back-right
+            const topBL = iso(-l/2, -w/2, -d); // Back-left
+            
+            // Draw bottom face FIRST (darkest - solid bottom pointing down)
+            ctx.fillStyle = '#333';
+            ctx.beginPath();
+            ctx.moveTo(botFL.x, botFL.y);
+            ctx.lineTo(botFR.x, botFR.y);
+            ctx.lineTo(botBR.x, botBR.y);
+            ctx.lineTo(botBL.x, botBL.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#222';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // Draw back side (darker - less visible)
+            ctx.fillStyle = '#6a4292';
+            ctx.beginPath();
+            ctx.moveTo(botBL.x, botBL.y);
+            ctx.lineTo(botBR.x, botBR.y);
+            ctx.lineTo(topBR.x, topBR.y);
+            ctx.lineTo(topBL.x, topBL.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#5a3282';
+            ctx.stroke();
+            
+            // Draw left side (medium shade)
+            ctx.fillStyle = '#8b7baa';
+            ctx.beginPath();
+            ctx.moveTo(botBL.x, botBL.y);
+            ctx.lineTo(topBL.x, topBL.y);
+            ctx.lineTo(topFL.x, topFL.y);
+            ctx.lineTo(botFL.x, botFL.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#7a6a99';
+            ctx.stroke();
+            
+            // Draw front side (lighter - more visible)
+            ctx.fillStyle = '#9d8dba';
+            ctx.beginPath();
+            ctx.moveTo(botFL.x, botFL.y);
+            ctx.lineTo(topFL.x, topFL.y);
+            ctx.lineTo(topFR.x, topFR.y);
+            ctx.lineTo(botFR.x, botFR.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#8c7ca9';
+            ctx.stroke();
+            
+            // Draw right side (medium-light)
+            ctx.fillStyle = '#a99dc0';
+            ctx.beginPath();
+            ctx.moveTo(botFR.x, botFR.y);
+            ctx.lineTo(topFR.x, topFR.y);
+            ctx.lineTo(topBR.x, topBR.y);
+            ctx.lineTo(botBR.x, botBR.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#988cb0';
+            ctx.stroke();
+            
+            // Draw top face LAST (BLUE - wide open rim facing UP at top)
+            ctx.fillStyle = '#667eea';
+            ctx.beginPath();
+            ctx.moveTo(topFL.x, topFL.y);
+            ctx.lineTo(topFR.x, topFR.y);
+            ctx.lineTo(topBR.x, topBR.y);
+            ctx.lineTo(topBL.x, topBL.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#5568d3';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+        }
+        
+        
+        // Initial calculation
+        calculate();
+    </script>
+</body>
+</html>
